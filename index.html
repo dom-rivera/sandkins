@@ -1,0 +1,1695 @@
+<!--
+  Sandkins — a 3D sandcastle-building game.
+  Copyright (c) 2026 dom-rivera. All Rights Reserved.
+  This source code may not be copied, modified, or redistributed without
+  express prior written permission from the copyright holder.
+  https://github.com/dom-rivera
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<!-- Sandkins is only designed with a light UI; without this, some Android
+     browsers "helpfully" auto-invert the light panels into dark gray ones. -->
+<meta name="color-scheme" content="light">
+<title>Sandkins 🏖️</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%8F%96%EF%B8%8F</text></svg>">
+
+<!-- PWA: lets the game be installed to the home screen on Android & iOS -->
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1B3A4B">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sandkins">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&family=Nunito:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    color-scheme: light only;
+    --sky:#7EC8E3;
+    --sand:#E8C27E;
+    --sand-dark:#C9A05E;
+    --ocean:#1FA6A0;
+    --sun:#FFD23F;
+    --coral:#FF6F59;
+    --navy:#1B3A4B;
+    --white:#FFFFFF;
+    --panel-bg: rgba(255,255,255,0.88);
+    --shadow: 0 8px 24px rgba(27,58,75,0.25);
+  }
+  *{
+    box-sizing:border-box;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-touch-callout: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+  html,body{
+    margin:0; padding:0; width:100%; height:100%; overflow:hidden;
+    font-family:'Nunito',sans-serif; background:var(--sky);
+    touch-action:none; overscroll-behavior:none;
+    -ms-content-zooming: none;
+  }
+  #canvas-wrap{position:fixed; inset:0; touch-action:none;}
+  canvas{display:block; width:100%; height:100%; touch-action:none;}
+  #customColor{ -webkit-user-select:auto; user-select:auto; }
+
+  h1,.display{font-family:'Baloo 2', cursive;}
+
+  /* ---------- Top bar ---------- */
+  #topbar{
+    position:fixed;
+    top: calc(14px + env(safe-area-inset-top));
+    left: calc(14px + env(safe-area-inset-left));
+    right: calc(14px + env(safe-area-inset-right));
+    display:flex; justify-content:space-between; align-items:flex-start;
+    pointer-events:none; z-index:20;
+  }
+  #title{
+    pointer-events:auto;
+    background: var(--panel-bg);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    border-radius: 20px;
+    padding:10px 18px;
+    box-shadow: var(--shadow);
+    font-size:20px; font-weight:800; color:var(--navy);
+    display:flex; align-items:center; gap:8px;
+  }
+  #topActions{pointer-events:auto; display:flex; gap:8px;}
+  .icon-btn{
+    background: var(--panel-bg); border:none; border-radius:16px;
+    width:48px; height:48px; font-size:22px; cursor:pointer;
+    box-shadow: var(--shadow);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    display:flex; align-items:center; justify-content:center;
+    transition: transform .12s ease;
+  }
+  .icon-btn:active{transform:scale(0.9);}
+
+  /* ---------- Left dock ---------- */
+  #leftDock{
+    position:fixed;
+    top: calc(80px + env(safe-area-inset-top));
+    left: calc(14px + env(safe-area-inset-left));
+    bottom: calc(100px + env(safe-area-inset-bottom));
+    width:88px; z-index:20;
+    display:flex; flex-direction:column; gap:10px;
+    pointer-events:none;
+    overflow-y:auto; /* safety net: if content ever can't all fit, the whole
+                         dock scrolls instead of squeezing a panel to nothing */
+  }
+  .dockPanel{
+    pointer-events:auto;
+    background: var(--panel-bg);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    border-radius:20px; box-shadow: var(--shadow);
+    padding:8px; overflow-y:auto;
+    flex-shrink:0;
+  }
+  #tabRow{display:flex; flex-direction:column; gap:6px; flex-shrink:0;}
+  .tabBtn{
+    border:none; border-radius:14px; padding:8px 4px; cursor:pointer;
+    font-family:'Baloo 2',cursive; font-weight:700; font-size:12px;
+    background:#f0ece0; color:var(--navy); text-align:center;
+    display:flex; flex-direction:column; align-items:center; gap:2px;
+  }
+  .tabBtn.active{background:var(--coral); color:white;}
+  .tabBtn .em{font-size:20px;}
+
+  #toolGrid{flex:1 1 auto; min-height:130px; display:flex; flex-direction:column; gap:8px;}
+  .pieceBtn{
+    border:none; border-radius:14px; padding:8px 2px; cursor:pointer;
+    background:#f7f4ea; display:flex; flex-direction:column; align-items:center; gap:2px;
+    font-family:'Nunito',sans-serif; font-weight:700; font-size:10px; color:var(--navy);
+    transition: transform .12s ease, background .12s ease;
+  }
+  .pieceBtn .em{font-size:24px;}
+  .pieceBtn.selected{background:var(--sun); box-shadow: inset 0 0 0 3px var(--coral);}
+  .pieceBtn:active{transform:scale(0.92);}
+
+  #modeRow{display:grid; grid-template-columns:1fr 1fr; gap:6px; flex-shrink:0;}
+  .modeBtn{
+    border:none; border-radius:14px; padding:8px 2px; cursor:pointer;
+    font-size:18px; background:#f7f4ea;
+  }
+  .modeBtn.selected{background:var(--coral); color:white;}
+
+  /* ---------- Bottom dock ---------- */
+  #bottomDock{
+    position:fixed; left:50%;
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    transform:translateX(-50%);
+    z-index:20; pointer-events:auto;
+    background: var(--panel-bg);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    border-radius:22px; box-shadow: var(--shadow);
+    padding:10px 14px; display:flex; align-items:center; gap:14px;
+    max-width:94vw; overflow-x:auto;
+  }
+  #colorRow{display:flex; gap:6px; align-items:center;}
+  .swatch{
+    width:32px; height:32px; border-radius:50%; border:3px solid white;
+    box-shadow:0 2px 6px rgba(0,0,0,0.25); cursor:pointer; flex-shrink:0;
+  }
+  .swatch.selected{outline:3px solid var(--navy); outline-offset:1px;}
+  #customColorWrap{position:relative; width:32px; height:32px; flex-shrink:0;}
+  #customColor{
+    width:32px; height:32px; border-radius:50%; border:3px solid white; padding:0;
+    cursor:pointer; box-shadow:0 2px 6px rgba(0,0,0,0.25);
+  }
+  .divider{width:2px; align-self:stretch; background:rgba(27,58,75,0.15); border-radius:2px;}
+  #sizeRow{display:flex; gap:6px; align-items:center;}
+  .sizeBtn{
+    border:none; border-radius:12px; width:38px; height:38px; cursor:pointer;
+    background:#f0ece0; font-weight:800; font-family:'Baloo 2',cursive; color:var(--navy);
+  }
+  .sizeBtn.selected{background:var(--sun);}
+
+  /* ---------- Visitor counter ---------- */
+  #visitorBadge{
+    position:fixed;
+    left: calc(14px + env(safe-area-inset-left));
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    z-index:15;
+    background: var(--panel-bg);
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+    border-radius: 12px;
+    padding: 4px 8px;
+    box-shadow: var(--shadow);
+    display:flex; align-items:center;
+    pointer-events:none;
+  }
+  #visitorBadge img{ display:block; height:20px; }
+  #visitorBadgeEmoji{ font-size:16px; line-height:1; margin-right:6px; }
+  #visitorBadgeFallback{ font-family:'Nunito',sans-serif; font-weight:700; font-size:12px; color:var(--navy); }
+
+  /* ---------- Clean-view toggle (hide/show the UI) ---------- */
+  #uiToggleWrap{
+    position:fixed;
+    right: calc(14px + env(safe-area-inset-right));
+    bottom: calc(14px + env(safe-area-inset-bottom));
+    z-index:25;
+  }
+
+  /* ---------- Hint ---------- */
+  #hint{
+    position:fixed; left:50%;
+    bottom: calc(78px + env(safe-area-inset-bottom));
+    transform:translateX(-50%);
+    z-index:19; background:rgba(27,58,75,0.82); color:white; font-weight:700;
+    padding:6px 16px; border-radius:14px; font-size:13px; pointer-events:none;
+    white-space:nowrap; transition:opacity .3s ease;
+    max-width:88vw; overflow:hidden; text-overflow:ellipsis;
+  }
+
+  /* ---------- Modal ---------- */
+  #modalOverlay{
+    position:fixed; inset:0; background:rgba(27,58,75,0.55); z-index:50;
+    display:flex; align-items:center; justify-content:center; padding:20px;
+    overflow-y:auto;
+  }
+  #modal{
+    background:white; border-radius:24px; max-width:420px; width:100%;
+    padding:26px 24px; text-align:center; box-shadow:0 20px 50px rgba(0,0,0,0.3);
+    max-height:88vh; overflow-y:auto;
+  }
+  #modal h1{font-size:26px; color:var(--navy); margin:0 0 6px;}
+  #modal p{color:#3a4d58; font-size:15px; line-height:1.5; margin:10px 0;}
+  .modalList{text-align:left; font-size:14px; color:#3a4d58; margin:14px 0; line-height:1.7;}
+  #startBtn{
+    margin-top:8px; background:var(--coral); color:white; border:none;
+    border-radius:18px; padding:14px 30px; font-family:'Baloo 2',cursive;
+    font-weight:800; font-size:18px; cursor:pointer; box-shadow: var(--shadow);
+  }
+  #startBtn:active{transform:scale(0.96);}
+  #modalCredit{
+    margin-top:14px; font-size:11px; color:#8a97a0; letter-spacing:0.2px;
+  }
+  .hidden{display:none !important;}
+
+  @media (max-width:640px){
+    #title{font-size:15px; padding:8px 12px;}
+    .icon-btn{width:40px; height:40px; font-size:18px; border-radius:13px;}
+    #leftDock{width:96px; top: calc(64px + env(safe-area-inset-top));}
+    .dockPanel{padding:6px;}
+    .pieceBtn .em{font-size:19px;}
+    .pieceBtn{font-size:8.5px;}
+    #bottomDock{gap:8px; padding:8px 10px;}
+    .swatch{width:26px; height:26px;}
+    #customColor, #customColorWrap{width:26px; height:26px;}
+    .sizeBtn{width:32px; height:32px; font-size:13px;}
+    #hint{font-size:11px; bottom: calc(70px + env(safe-area-inset-bottom)); padding:5px 12px;}
+  }
+
+  @media (max-height:520px) and (orientation:landscape){
+    #leftDock{top: calc(58px + env(safe-area-inset-top)); bottom: calc(84px + env(safe-area-inset-bottom)); width:96px;}
+    .dockPanel{padding:6px;}
+    /* Side-by-side tabs instead of stacked — this alone frees up roughly
+       half the vertical space tabRow used to take, which is what the
+       shape/decoration list (toolGrid) desperately needs in landscape. */
+    #tabRow{flex-direction:row; gap:4px;}
+    .tabBtn{padding:5px 2px;}
+    .tabBtn .em{font-size:15px;}
+    #toolGrid{min-height:90px; gap:5px;}
+    .pieceBtn{padding:5px 2px;}
+    .pieceBtn .em{font-size:17px;}
+    .pieceBtn{font-size:8px;}
+    #modeRow{gap:4px;}
+    .modeBtn{padding:5px 2px; font-size:15px;}
+    #bottomDock{padding:6px 10px; gap:8px;}
+    .swatch, #customColor, #customColorWrap{width:24px; height:24px;}
+    .sizeBtn{width:28px; height:28px; font-size:12px;}
+    #hint{bottom: calc(60px + env(safe-area-inset-bottom));}
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-wrap"></div>
+
+<div id="topbar">
+  <div id="title">🏖️ <span>Sandkins</span></div>
+  <div id="topActions">
+    <button class="icon-btn" id="muteBtn" title="Mute/unmute sound">🔊</button>
+    <button class="icon-btn" id="undoBtn" title="Undo">↩️</button>
+    <button class="icon-btn" id="clearBtn" title="Clear beach">🗑️</button>
+    <button class="icon-btn" id="helpBtn" title="Help">❓</button>
+  </div>
+</div>
+
+<div id="leftDock">
+  <div class="dockPanel" id="tabRow">
+    <button class="tabBtn active" data-tab="build"><span class="em">🏰</span>Build</button>
+    <button class="tabBtn" data-tab="decorate"><span class="em">🐚</span>Decor</button>
+  </div>
+  <div class="dockPanel" id="toolGrid"></div>
+  <div class="dockPanel" id="modeRow">
+    <button class="modeBtn" id="shovelModeBtn" title="Shovel">🪏</button>
+    <button class="modeBtn" id="stickModeBtn" title="Stick">🪵</button>
+    <button class="modeBtn" id="paintModeBtn" title="Paint">🖌️</button>
+    <button class="modeBtn" id="eraseModeBtn" title="Erase">🧽</button>
+  </div>
+</div>
+
+<div id="hint">Tap the sand to start building!</div>
+
+<div id="visitorBadge">
+  <span id="visitorBadgeEmoji">🏖️</span>
+  <img id="visitorBadgeImg" src="https://visitor-badge.laobi.icu/badge?page_id=sandkins.beach.builder.game&left_color=1B3A4B&right_color=FF6F59&left_text=Plays" alt="Play counter">
+  <span id="visitorBadgeFallback" class="hidden">Plays: —</span>
+</div>
+
+<div id="uiToggleWrap">
+  <button class="icon-btn" id="uiToggleBtn" title="Hide controls">👁️</button>
+</div>
+
+<div id="bottomDock">
+  <div id="colorRow"></div>
+  <div id="customColorWrap"><input type="color" id="customColor" value="#e8c27e"></div>
+  <div class="divider"></div>
+  <div id="sizeRow">
+    <button class="sizeBtn" data-size="0.6">S</button>
+    <button class="sizeBtn selected" data-size="1">M</button>
+    <button class="sizeBtn" data-size="1.6">L</button>
+  </div>
+</div>
+
+<div id="modalOverlay">
+  <div id="modal">
+    <h1>🏖️ Sandkins</h1>
+    <p>Build the sandcastle of your dreams! Stack the sand as high as you like and fill your beach with friends.</p>
+    <div class="modalList">
+      👆 <b>Tap</b> the sand to place a piece<br>
+      🔄 <b>Drag</b> to spin the camera around<br>
+      🤏 <b>Pinch / scroll</b> to zoom in and out<br>
+      🎨 Pick a <b>color</b> and <b>size</b> at the bottom<br>
+      🪏 <b>Shovel:</b> drag on the sand to dig and write!<br>
+      🪵 <b>Stick:</b> draw thin lines and pictures anywhere on the beach!<br>
+      💧 Dig deep enough and water rushes in — make a pool, a well, or a river to the sea!<br>
+      🖌️ <b>Paint</b> or 🧽 <b>erase</b> anything you built
+    </div>
+    <button id="startBtn">Let's Build! 🏰</button>
+    <p id="modalCredit">Made by dom-rivera · © 2026 · All Rights Reserved</p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function(){
+
+/* =========================================================
+   CONFIG DATA
+========================================================= */
+const SAND_COLORS = ['#EAD3A6','#E8C27E','#D9A441','#C9A05E','#F2B6C0','#C9B6E4','#F4E1D2','#8FBFE0'];
+
+const SHAPES = [
+  {id:'mound', label:'Mound', emoji:'⛰️'},
+  {id:'block', label:'Block', emoji:'🧊'},
+  {id:'tower', label:'Tower', emoji:'🗼'},
+  {id:'turret',label:'Turret',emoji:'🏯'},
+  {id:'spire', label:'Spire', emoji:'🔺'},
+  {id:'wall',  label:'Wall',  emoji:'🧱'},
+];
+
+const DECORATIONS = [
+  {id:'flag',  label:'Flag',  emoji:'🚩'},
+  {id:'person',label:'Person',emoji:'🧍'},
+  {id:'dog',   label:'Dog',   emoji:'🐶'},
+  {id:'crab',  label:'Crab',  emoji:'🦀'},
+  {id:'seagull',label:'Bird', emoji:'🐦'},
+  {id:'starfish',label:'Star',emoji:'⭐'},
+  {id:'shell', label:'Shell', emoji:'🐚'},
+  {id:'palm',  label:'Palm',  emoji:'🌴'},
+];
+
+const PALETTES = {
+  skin: ['#f2c9a1','#e0ac69','#c68642','#8d5524','#ffe0bd'],
+  shirt: ['#FF6F59','#1FA6A0','#FFD23F','#8AB6D6','#C084FC','#FF8FA3'],
+  dog: ['#c8a165','#7a4a2b','#f2ede1','#4a4a4a'],
+  crab: ['#FF6B35','#E63946','#F4845F','#D62828'],
+  starfish: ['#FF8FA3','#FFB703','#8ECAE6','#FF6F59','#C084FC'],
+  shell: ['#FFE5D9','#FFC8DD','#F6BD60','#FFFFFF','#CDB4DB'],
+  leaf: ['#2A9D8F','#40916C','#52B788'],
+  flag: ['#FF595E','#FFCA3A','#8AC926','#1982C4','#6A4C93'],
+};
+
+function rand(arr){ return arr[Math.floor(Math.random()*arr.length)]; }
+function randRange(a,b){ return a + Math.random()*(b-a); }
+
+/* =========================================================
+   STATE
+========================================================= */
+let currentTab = 'build';
+let currentShape = 'mound';
+let currentDecoration = 'flag';
+let currentTool = 'build'; // build | decorate | paint | erase
+let currentColor = '#E8C27E';
+let currentSize = 1;
+
+const placedObjects = [];
+const history = [];
+
+/* =========================================================
+   SOUND (procedural Web Audio \u2014 no external audio files)
+========================================================= */
+let audioCtx = null;
+let masterGain = null;
+let noiseBuffer = null;
+let soundEnabled = true;
+let waveNodes = null;
+let lastDigSoundTime = 0;
+
+function initAudio(){
+  if(audioCtx) { if(audioCtx.state==='suspended') audioCtx.resume(); return; }
+  try{
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = soundEnabled ? 0.7 : 0;
+    masterGain.connect(audioCtx.destination);
+    buildNoiseBuffer();
+    startWaveAmbience();
+  } catch(err){ audioCtx = null; }
+}
+
+function buildNoiseBuffer(){
+  const len = audioCtx.sampleRate * 2;
+  noiseBuffer = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+  const data = noiseBuffer.getChannelData(0);
+  for(let i=0;i<len;i++) data[i] = Math.random()*2-1;
+}
+
+function setSoundEnabled(on){
+  soundEnabled = on;
+  if(masterGain && audioCtx){
+    masterGain.gain.cancelScheduledValues(audioCtx.currentTime);
+    masterGain.gain.linearRampToValueAtTime(on ? 0.7 : 0, audioCtx.currentTime + 0.15);
+  }
+}
+
+/* Soft "thock" when a sand piece or decoration is placed. Bigger pieces = lower pitch. */
+function playBuildSound(scale){
+  if(!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const baseFreq = 210 / (0.6 + scale*0.6);
+
+  const osc = audioCtx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(baseFreq*1.7, now);
+  osc.frequency.exponentialRampToValueAtTime(Math.max(40,baseFreq*0.55), now+0.14);
+  const og = audioCtx.createGain();
+  og.gain.setValueAtTime(0.0001, now);
+  og.gain.exponentialRampToValueAtTime(0.55, now+0.008);
+  og.gain.exponentialRampToValueAtTime(0.0001, now+0.2);
+  osc.connect(og); og.connect(masterGain);
+  osc.start(now); osc.stop(now+0.22);
+
+  const puff = audioCtx.createBufferSource();
+  puff.buffer = noiseBuffer;
+  const offset = Math.random()*(noiseBuffer.duration-0.2);
+  const nf = audioCtx.createBiquadFilter();
+  nf.type = 'lowpass'; nf.frequency.value = 850;
+  const ng = audioCtx.createGain();
+  ng.gain.setValueAtTime(0.22, now);
+  ng.gain.exponentialRampToValueAtTime(0.0001, now+0.16);
+  puff.connect(nf); nf.connect(ng); ng.connect(masterGain);
+  puff.start(now, offset, 0.16);
+}
+
+/* Scoop / scrape sound for digging (and a softer version for smoothing sand back). */
+function playDigSound(soft){
+  if(!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const offset = Math.random()*(noiseBuffer.duration-0.25);
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = soft ? 'lowpass' : 'bandpass';
+  bp.frequency.setValueAtTime((soft?500:750) + Math.random()*250, now);
+  bp.frequency.exponentialRampToValueAtTime(soft?220:230, now+0.18);
+  if(!soft) bp.Q.value = 1.1;
+  const g = audioCtx.createGain();
+  const vol = soft ? 0.16 : 0.32;
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.linearRampToValueAtTime(vol, now+0.02);
+  g.gain.exponentialRampToValueAtTime(0.0001, now+0.2);
+  src.connect(bp); bp.connect(g); g.connect(masterGain);
+  src.start(now, offset, 0.22);
+}
+
+function maybePlayDigSound(soft){
+  const now = performance.now();
+  if(now - lastDigSoundTime > 110){
+    lastDigSoundTime = now;
+    playDigSound(soft);
+  }
+}
+
+/* Thin, light scratch sound for drawing with the stick \u2014 higher and quieter than the shovel's scoop. */
+function playStickSound(){
+  if(!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const offset = Math.random()*(noiseBuffer.duration-0.15);
+  const bp = audioCtx.createBiquadFilter();
+  bp.type = 'bandpass';
+  bp.frequency.setValueAtTime(1300 + Math.random()*400, now);
+  bp.frequency.exponentialRampToValueAtTime(900, now+0.1);
+  bp.Q.value = 2.2;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.linearRampToValueAtTime(0.18, now+0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, now+0.12);
+  src.connect(bp); bp.connect(g); g.connect(masterGain);
+  src.start(now, offset, 0.15);
+}
+
+let lastStickSoundTime = 0;
+function maybePlayStickSound(){
+  const now = performance.now();
+  if(now - lastStickSoundTime > 90){
+    lastStickSoundTime = now;
+    playStickSound();
+  }
+}
+
+/* Little splash + droplets the first time a hole reaches the water table. */
+function playSplashSound(){
+  if(!audioCtx) return;
+  const now = audioCtx.currentTime;
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer;
+  const offset = Math.random()*(noiseBuffer.duration-0.4);
+  const hf = audioCtx.createBiquadFilter();
+  hf.type = 'bandpass'; hf.frequency.value = 1400; hf.Q.value = 0.8;
+  const g = audioCtx.createGain();
+  g.gain.setValueAtTime(0.0001, now);
+  g.gain.linearRampToValueAtTime(0.4, now+0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, now+0.35);
+  src.connect(hf); hf.connect(g); g.connect(masterGain);
+  src.start(now, offset, 0.4);
+
+  for(let i=0;i<3;i++){
+    const t0 = now + i*0.06 + Math.random()*0.03;
+    const osc = audioCtx.createOscillator();
+    osc.type = 'sine';
+    const f = 900 + Math.random()*500;
+    osc.frequency.setValueAtTime(f, t0);
+    osc.frequency.exponentialRampToValueAtTime(f*0.5, t0+0.12);
+    const og = audioCtx.createGain();
+    og.gain.setValueAtTime(0.0001, t0);
+    og.gain.exponentialRampToValueAtTime(0.3, t0+0.01);
+    og.gain.exponentialRampToValueAtTime(0.0001, t0+0.14);
+    osc.connect(og); og.connect(masterGain);
+    osc.start(t0); osc.stop(t0+0.16);
+  }
+}
+
+/* Continuous, gently swelling ocean-wave hush, looping softly in the background. */
+function startWaveAmbience(){
+  const src = audioCtx.createBufferSource();
+  src.buffer = noiseBuffer;
+  src.loop = true;
+
+  const filter = audioCtx.createBiquadFilter();
+  filter.type = 'lowpass'; filter.frequency.value = 480; filter.Q.value = 0.6;
+
+  const waveGain = audioCtx.createGain();
+  waveGain.gain.value = 0.05;
+
+  src.connect(filter); filter.connect(waveGain); waveGain.connect(masterGain);
+  src.start(0);
+
+  const lfo = audioCtx.createOscillator();
+  lfo.type = 'sine'; lfo.frequency.value = 0.13;
+  const lfoGain = audioCtx.createGain();
+  lfoGain.gain.value = 0.045;
+  lfo.connect(lfoGain); lfoGain.connect(waveGain.gain);
+  lfo.start(0);
+
+  const lfo2 = audioCtx.createOscillator();
+  lfo2.type = 'sine'; lfo2.frequency.value = 0.09;
+  const lfo2Gain = audioCtx.createGain();
+  lfo2Gain.gain.value = 170;
+  lfo2.connect(lfo2Gain); lfo2Gain.connect(filter.frequency);
+  lfo2.start(0);
+
+  waveNodes = {src, filter, waveGain, lfo, lfo2};
+}
+
+/* =========================================================
+   THREE.JS SETUP
+========================================================= */
+const wrap = document.getElementById('canvas-wrap');
+
+// Detect coarse-pointer / handheld devices so we can scale visual quality
+// down for phones & tablets (Android + iOS) while keeping it crisp on
+// desktop/laptop trackpads & mice. Falls back to a UA sniff for older
+// browsers that don't support matchMedia('pointer').
+const isMobile = (function(){
+  try{
+    if(window.matchMedia && matchMedia('(pointer:coarse)').matches) return true;
+  }catch(err){}
+  return /Android|iPhone|iPad|iPod|Mobile|Tablet/i.test(navigator.userAgent || '');
+})();
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fd3ec);
+scene.fog = new THREE.Fog(0x8fd3ec, 35, 90);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth/window.innerHeight, 0.1, 300);
+
+const renderer = new THREE.WebGLRenderer({antialias: !isMobile, powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = isMobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+wrap.appendChild(renderer.domElement);
+
+// WebGL contexts can be reclaimed by the OS on phones/tablets when the
+// browser tab is backgrounded or memory runs low. Handle that gracefully
+// instead of leaving the player looking at a frozen/black screen.
+renderer.domElement.addEventListener('webglcontextlost', (e)=>{
+  e.preventDefault();
+}, false);
+renderer.domElement.addEventListener('webglcontextrestored', ()=>{
+  // Simplest reliable recovery for a single-file app: reload fresh.
+  location.reload();
+}, false);
+
+function handleResize(){
+  camera.aspect = window.innerWidth/window.innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(window.innerWidth, window.innerHeight);
+}
+window.addEventListener('resize', handleResize);
+// iOS/Android sometimes report stale innerWidth/innerHeight the instant
+// orientationchange fires, before layout has settled.
+window.addEventListener('orientationchange', ()=> setTimeout(handleResize, 220));
+
+/* ---------- Lights ---------- */
+const hemi = new THREE.HemisphereLight(0xbfe9ff, 0xE8C27E, 0.9);
+scene.add(hemi);
+
+const sun = new THREE.DirectionalLight(0xfff3d0, 1.15);
+sun.position.set(20, 30, 10);
+sun.castShadow = true;
+sun.shadow.mapSize.set(isMobile?1024:2048, isMobile?1024:2048);
+sun.shadow.camera.left = -40;
+sun.shadow.camera.right = 40;
+sun.shadow.camera.top = 40;
+sun.shadow.camera.bottom = -40;
+sun.shadow.camera.far = 100;
+sun.shadow.bias = -0.0015;
+scene.add(sun);
+
+const sunMesh = new THREE.Mesh(
+  new THREE.SphereGeometry(3,16,16),
+  new THREE.MeshBasicMaterial({color:0xFFD23F})
+);
+sunMesh.position.copy(sun.position).multiplyScalar(1.6);
+scene.add(sunMesh);
+
+/* ---------- Ground: dry sand / wet sand / ocean ---------- */
+// Fewer subdivisions on phones/tablets: keeps digging responsive since
+// every drag movement raycasts against this mesh and deforms it.
+const SAND_SEGX = isMobile ? 70 : 100, SAND_SEGY = isMobile ? 50 : 72;
+const WET_SEGX  = isMobile ? 70 : 100, WET_SEGY  = isMobile ? 10 : 14;
+
+const sandMat = new THREE.MeshStandardMaterial({color:0xE8C27E, roughness:1, vertexColors:true});
+const sandGeo = new THREE.PlaneGeometry(70,50,SAND_SEGX,SAND_SEGY);
+const sandPlane = new THREE.Mesh(sandGeo, sandMat);
+sandPlane.rotation.x = -Math.PI/2;
+sandPlane.position.set(0,0,-6);
+sandPlane.receiveShadow = true;
+sandPlane.castShadow = true;
+scene.add(sandPlane);
+sandPlane.userData.geo = sandGeo;
+sandPlane.userData.base = Float32Array.from(sandGeo.attributes.position.array);
+sandPlane.userData.grid = {segX:SAND_SEGX, segY:SAND_SEGY, halfW:35, halfH:25};
+sandGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(sandGeo.attributes.position.count*3).fill(1), 3));
+
+const wetSandMat = new THREE.MeshStandardMaterial({color:0xC9A05E, roughness:0.7, vertexColors:true});
+const wetSandGeo = new THREE.PlaneGeometry(70,10,WET_SEGX,WET_SEGY);
+const wetSand = new THREE.Mesh(wetSandGeo, wetSandMat);
+wetSand.rotation.x = -Math.PI/2;
+wetSand.position.set(0,0.01,15);
+wetSand.receiveShadow = true;
+wetSand.castShadow = true;
+scene.add(wetSand);
+wetSand.userData.geo = wetSandGeo;
+wetSand.userData.base = Float32Array.from(wetSandGeo.attributes.position.array);
+wetSand.userData.grid = {segX:WET_SEGX, segY:WET_SEGY, halfW:35, halfH:5};
+wetSandGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(wetSandGeo.attributes.position.count*3).fill(1), 3));
+
+let groundDirty = false;
+const MAX_DIG_DEPTH = 8;      // dig as deep as you like
+const WATER_LEVEL = -0.55;    // dig past this and you hit the water table
+let hasFoundWater = false;
+let waterHintTimeout = null;
+
+/* Dig into / smooth out the sand ground at a world-space point. mode: 'dig' | 'fill'
+   Only touches the small patch of vertices near the brush (via the mesh's
+   regular-grid layout) instead of scanning the whole plane every call \u2014
+   this runs on every drag movement, so it has to stay cheap on phones. */
+function deformGround(mesh, worldPoint, radius, strength, mode, opts){
+  opts = opts || {};
+  const depthCap = opts.depthCap !== undefined ? opts.depthCap : MAX_DIG_DEPTH;
+  const noRim = !!opts.noRim;
+  const geo = mesh.userData.geo;
+  const base = mesh.userData.base;
+  const grid = mesh.userData.grid;
+  const local = mesh.worldToLocal(worldPoint.clone());
+  const posArr = geo.attributes.position.array;
+  const colArr = geo.attributes.color.array;
+  const rimRadius = (mode==='dig' && !noRim) ? radius*1.7 : radius;
+  const r2 = radius*radius;
+  const maxR2 = rimRadius*rimRadius;
+
+  const segW = (grid.halfW*2)/grid.segX;
+  const segH = (grid.halfH*2)/grid.segY;
+  const ixMin = Math.max(0, Math.floor((local.x - rimRadius + grid.halfW)/segW));
+  const ixMax = Math.min(grid.segX, Math.ceil((local.x + rimRadius + grid.halfW)/segW));
+  // NOTE: three.js's PlaneGeometry builds rows with local Y *decreasing* as
+  // the row index increases (row 0 = +halfH, last row = -halfH) \u2014 the
+  // opposite direction from local X vs column index. Row bounds must be
+  // derived from the high/low local-Y extremes swapped accordingly, or the
+  // computed range points at the wrong rows everywhere except the vertical
+  // center of the plane (where the error happens to cancel out).
+  const iyMin = Math.max(0, Math.floor((grid.halfH - (local.y + rimRadius))/segH));
+  const iyMax = Math.min(grid.segY, Math.ceil((grid.halfH - (local.y - rimRadius))/segH));
+  if(ixMin > ixMax || iyMin > iyMax) return; // brush fell fully outside this plane
+
+  const rowStride = grid.segX + 1;
+  let touched = false;
+
+  for(let iy=iyMin; iy<=iyMax; iy++){
+    for(let ix=ixMin; ix<=ixMax; ix++){
+      const vi = iy*rowStride + ix;
+      const i = vi*3;
+      const dx = posArr[i]-local.x, dy = posArr[i+1]-local.y;
+      const d2 = dx*dx+dy*dy;
+      if(d2 > maxR2) continue;
+      const d = Math.sqrt(d2);
+
+      if(d2 <= r2){
+        const f = 1 - d/radius;
+        const smooth = f*f*(3-2*f);
+        if(mode==='dig'){
+          posArr[i+2] = Math.max(posArr[i+2] - strength*smooth, -depthCap);
+          if(posArr[i+2] <= WATER_LEVEL && !hasFoundWater){
+            hasFoundWater = true;
+            announceWaterFound();
+            playSplashSound();
+          }
+        } else {
+          posArr[i+2] += (base[i+2]-posArr[i+2])*smooth*strength;
+        }
+      } else if(mode==='dig' && !noRim){
+        // sand piles up in a visible rim just outside the dig itself
+        const rf = 1 - (d-radius)/(rimRadius-radius);
+        const bump = Math.max(0,rf)*strength*0.45;
+        posArr[i+2] = Math.min(posArr[i+2] + bump, 0.4);
+      }
+
+      // Shade the sand darker/wetter the deeper it's been dug, lighter as it's
+      // smoothed back. Normalized over a short 0.4-unit range (not the full
+      // dig depth) so even a shallow stick scratch reaches strong contrast
+      // quickly, instead of needing shovel-deep digging to show up.
+      const depth = -posArr[i+2];
+      const dn = Math.min(Math.max(depth/0.4, 0), 1);
+      const shade = 1 - dn*0.72;
+      colArr[i]   = shade;
+      colArr[i+1] = shade*0.8;
+      colArr[i+2] = shade*0.58;
+      touched = true;
+    }
+  }
+
+  if(touched){
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.color.needsUpdate = true;
+    groundDirty = true;
+  }
+}
+
+function announceWaterFound(){
+  hint.textContent = "\uD83D\uDCA7 Splash! You dug all the way down to the water!";
+  clearTimeout(waterHintTimeout);
+  waterHintTimeout = setTimeout(updateHint, 2800);
+}
+
+function resetGround(mesh){
+  const geo = mesh.userData.geo;
+  const base = mesh.userData.base;
+  geo.attributes.position.array.set(base);
+  geo.attributes.position.needsUpdate = true;
+  geo.attributes.color.array.fill(1);
+  geo.attributes.color.needsUpdate = true;
+  geo.computeVertexNormals();
+  geo.computeBoundingSphere();
+}
+
+/* ---------- Water table: revealed wherever digging goes deep enough ---------- */
+const WATERFILL_SEGX = isMobile ? 36 : 54, WATERFILL_SEGY = isMobile ? 24 : 36;
+const waterFillGeo = new THREE.PlaneGeometry(90,60,WATERFILL_SEGX,WATERFILL_SEGY);
+const waterFillMat = new THREE.MeshStandardMaterial({color:0x2FB8CC, roughness:0.2, metalness:0.05, transparent:true, opacity:0.88});
+const waterFill = new THREE.Mesh(waterFillGeo, waterFillMat);
+waterFill.rotation.x = -Math.PI/2;
+waterFill.position.set(0, WATER_LEVEL, -5.5);
+scene.add(waterFill);
+const waterFillPos = waterFillGeo.attributes.position;
+const waterFillBase = Float32Array.from(waterFillPos.array);
+
+const oceanSegX = isMobile ? 30 : 44, oceanSegZ = isMobile ? 18 : 26;
+const oceanGeo = new THREE.PlaneGeometry(90,60, oceanSegX, oceanSegZ);
+oceanGeo.rotateX(-Math.PI/2);
+const oceanMat = new THREE.MeshStandardMaterial({color:0x1FA6A0, roughness:0.35, metalness:0.05, transparent:true, opacity:0.92});
+const ocean = new THREE.Mesh(oceanGeo, oceanMat);
+ocean.position.set(0, -0.15, 45);
+ocean.receiveShadow = true;
+scene.add(ocean);
+const oceanPos = oceanGeo.attributes.position;
+const oceanBase = Float32Array.from(oceanPos.array);
+
+/* ---------- Clouds ---------- */
+function makeCloud(){
+  const g = new THREE.Group();
+  const mat = new THREE.MeshStandardMaterial({color:0xffffff, roughness:1});
+  const n = 4 + Math.floor(Math.random()*3);
+  for(let i=0;i<n;i++){
+    const s = new THREE.Mesh(new THREE.SphereGeometry(randRange(1.6,2.8),8,8), mat);
+    s.position.set(i*2.2 - n, Math.random()*0.6, Math.random()*1.2);
+    s.scale.y = 0.6;
+    g.add(s);
+  }
+  return g;
+}
+const clouds = [];
+for(let i=0;i<5;i++){
+  const c = makeCloud();
+  c.position.set(randRange(-40,40), randRange(16,24), randRange(-10,30));
+  scene.add(c);
+  clouds.push(c);
+}
+
+/* =========================================================
+   GEOMETRY / OBJECT BUILDERS
+========================================================= */
+function shapeMat(color){
+  return new THREE.MeshStandardMaterial({color, flatShading:true, roughness:0.95});
+}
+
+function baseTranslate(geo, height){
+  geo.translate(0, height/2, 0);
+  return geo;
+}
+
+function createSandPiece(type, color){
+  let obj, height;
+  switch(type){
+    case 'mound': {
+      const g = new THREE.SphereGeometry(1.3,12,8);
+      g.scale(1,0.62,1);
+      height = 1.3*0.62*2;
+      baseTranslate(g,height);
+      obj = new THREE.Mesh(g, shapeMat(color));
+      break;
+    }
+    case 'block': {
+      const g = new THREE.BoxGeometry(2,1.5,2);
+      height = 1.5;
+      baseTranslate(g,height);
+      obj = new THREE.Mesh(g, shapeMat(color));
+      break;
+    }
+    case 'tower': {
+      const g = new THREE.CylinderGeometry(0.9,1.0,2,18);
+      height = 2;
+      baseTranslate(g,height);
+      obj = new THREE.Mesh(g, shapeMat(color));
+      break;
+    }
+    case 'turret': {
+      const grp = new THREE.Group();
+      const bodyH = 1.6, roofH = 1.0;
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.8,0.85,bodyH,18), shapeMat(color));
+      body.position.y = bodyH/2;
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(1.05,roofH,18), shapeMat(color));
+      roof.position.y = bodyH + roofH/2;
+      grp.add(body, roof);
+      height = bodyH + roofH;
+      obj = grp;
+      break;
+    }
+    case 'spire': {
+      const g = new THREE.ConeGeometry(0.8,1.8,16);
+      height = 1.8;
+      baseTranslate(g,height);
+      obj = new THREE.Mesh(g, shapeMat(color));
+      break;
+    }
+    case 'wall': {
+      const g = new THREE.BoxGeometry(2.6,1,0.6);
+      height = 1;
+      baseTranslate(g,height);
+      obj = new THREE.Mesh(g, shapeMat(color));
+      break;
+    }
+    default: {
+      const g = new THREE.BoxGeometry(1,1,1);
+      height = 1; baseTranslate(g,height);
+      obj = new THREE.Mesh(g, shapeMat(color));
+    }
+  }
+  obj.traverse(n=>{ if(n.isMesh){ n.castShadow=true; n.receiveShadow=true; n.userData.paintable=true; } });
+  obj.userData.paintable = true;
+  return {obj, height};
+}
+
+function simpleMat(color, flat=true){
+  return new THREE.MeshStandardMaterial({color, flatShading:flat, roughness:0.85});
+}
+
+function createDecoration(type){
+  const grp = new THREE.Group();
+  let height = 1;
+
+  if(type==='flag'){
+    const poleH = 1.6;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.04,0.04,poleH,8), simpleMat('#8b5e34'));
+    pole.position.y = poleH/2;
+    const flagColor = rand(PALETTES.flag);
+    const flagShape = new THREE.Shape();
+    flagShape.moveTo(0,0); flagShape.lineTo(0.55,0.18); flagShape.lineTo(0,0.36); flagShape.closePath();
+    const flagGeo = new THREE.ShapeGeometry(flagShape);
+    const flagMesh = new THREE.Mesh(flagGeo, simpleMat(flagColor,false));
+    flagMesh.position.set(0.02, poleH-0.32, 0);
+    grp.add(pole, flagMesh);
+    height = poleH;
+  }
+
+  else if(type==='person'){
+    const skin = rand(PALETTES.skin), shirt = rand(PALETTES.shirt);
+    const legL = new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.07,0.5,8), simpleMat('#3a3a3a'));
+    legL.position.set(-0.11,0.25,0);
+    const legR = legL.clone(); legR.position.x = 0.11;
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.27,0.22,0.6,10), simpleMat(shirt));
+    body.position.y = 0.5+0.3;
+    const armL = new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,0.45,8), simpleMat(shirt));
+    armL.position.set(-0.32,0.75,0); armL.rotation.z = 0.35;
+    const armR = armL.clone(); armR.position.x = 0.32; armR.rotation.z = -0.35;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.22,12,10), simpleMat(skin));
+    head.position.y = 1.1+0.22;
+    grp.add(legL,legR,body,armL,armR,head);
+    height = 1.1+0.44;
+  }
+
+  else if(type==='dog'){
+    const c = rand(PALETTES.dog);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.55,0.28,0.26), simpleMat(c));
+    body.position.y = 0.32;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16,10,8), simpleMat(c));
+    head.position.set(0.32,0.4,0);
+    const ear1 = new THREE.Mesh(new THREE.ConeGeometry(0.06,0.14,6), simpleMat(c));
+    ear1.position.set(0.37,0.5,0.08); ear1.rotation.z = 0.3;
+    const ear2 = ear1.clone(); ear2.position.z=-0.08;
+    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.05,0.28,6), simpleMat(c));
+    tail.position.set(-0.32,0.42,0); tail.rotation.z = -1.0;
+    const legGeo = new THREE.CylinderGeometry(0.045,0.045,0.28,6);
+    const legPositions = [[0.18,0.14,0.1],[0.18,0.14,-0.1],[-0.18,0.14,0.1],[-0.18,0.14,-0.1]];
+    legPositions.forEach(p=>{
+      const leg = new THREE.Mesh(legGeo, simpleMat(c));
+      leg.position.set(p[0],p[1],p[2]);
+      grp.add(leg);
+    });
+    grp.add(body,head,ear1,ear2,tail);
+    height = 0.55;
+  }
+
+  else if(type==='crab'){
+    const c = rand(PALETTES.crab);
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.22,12,8), simpleMat(c));
+    body.scale.y = 0.55;
+    body.position.y = 0.14;
+    const eyeGeo = new THREE.SphereGeometry(0.035,6,6);
+    const eye1 = new THREE.Mesh(eyeGeo, simpleMat('#222222',false)); eye1.position.set(0.08,0.24,0.08);
+    const eye2 = eye1.clone(); eye2.position.z=-0.08;
+    const clawGeo = new THREE.SphereGeometry(0.09,8,8);
+    const claw1 = new THREE.Mesh(clawGeo, simpleMat(c)); claw1.position.set(0.26,0.15,0.16);
+    const claw2 = claw1.clone(); claw2.position.z=-0.16;
+    grp.add(body,eye1,eye2,claw1,claw2);
+    const legGeo = new THREE.CylinderGeometry(0.02,0.02,0.22,5);
+    for(let i=0;i<3;i++){
+      const lz = -0.18 + i*0.18;
+      const legA = new THREE.Mesh(legGeo, simpleMat(c));
+      legA.position.set(0.16,0.08,lz); legA.rotation.z = 1.1;
+      const legB = legA.clone(); legB.position.x=-0.16; legB.rotation.z=-1.1;
+      grp.add(legA,legB);
+    }
+    height = 0.3;
+  }
+
+  else if(type==='seagull'){
+    const body = new THREE.Mesh(new THREE.SphereGeometry(0.14,10,8), simpleMat('#ffffff'));
+    body.scale.set(1.4,0.9,0.9);
+    body.position.y = 0.32;
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.08,8,8), simpleMat('#ffffff'));
+    head.position.set(0.17,0.4,0);
+    const beak = new THREE.Mesh(new THREE.ConeGeometry(0.03,0.1,6), simpleMat('#FFB703'));
+    beak.rotation.z = -Math.PI/2; beak.position.set(0.26,0.4,0);
+    const wingGeo = new THREE.ConeGeometry(0.05,0.32,6);
+    const wing1 = new THREE.Mesh(wingGeo, simpleMat('#d9d9d9'));
+    wing1.rotation.z = Math.PI/2.1; wing1.position.set(-0.02,0.36,0.15);
+    const wing2 = wing1.clone(); wing2.position.z=-0.15;
+    const legGeo = new THREE.CylinderGeometry(0.015,0.015,0.16,6);
+    const leg1 = new THREE.Mesh(legGeo, simpleMat('#FFB703')); leg1.position.set(0.05,0.12,0.05);
+    const leg2 = leg1.clone(); leg2.position.set(0.05,0.12,-0.05);
+    grp.add(body,head,beak,wing1,wing2,leg1,leg2);
+    height = 0.42;
+  }
+
+  else if(type==='starfish'){
+    const c = rand(PALETTES.starfish);
+    const center = new THREE.Mesh(new THREE.SphereGeometry(0.09,10,8), simpleMat(c));
+    center.scale.y = 0.4; center.position.y=0.05;
+    grp.add(center);
+    const armGeo = new THREE.ConeGeometry(0.08,0.34,4);
+    for(let i=0;i<5;i++){
+      const arm = new THREE.Mesh(armGeo, simpleMat(c));
+      arm.rotation.x = Math.PI/2;
+      arm.rotation.z = (i/5)*Math.PI*2;
+      arm.position.set(Math.cos(i/5*Math.PI*2)*0.17, 0.05, Math.sin(i/5*Math.PI*2)*0.17);
+      arm.scale.y = 0.5;
+      grp.add(arm);
+    }
+    height = 0.14;
+  }
+
+  else if(type==='shell'){
+    const c = rand(PALETTES.shell);
+    const g = new THREE.SphereGeometry(0.22,12,8,0,Math.PI*2,0,Math.PI/2);
+    g.scale(1,0.6,0.85);
+    const shell = new THREE.Mesh(g, simpleMat(c));
+    shell.rotation.x = Math.PI;
+    shell.position.y = 0.13;
+    grp.add(shell);
+    height = 0.16;
+  }
+
+  else if(type==='palm'){
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.14,3.0,10), simpleMat('#8B5E34'));
+    trunk.position.y = 1.5;
+    trunk.rotation.z = 0.08;
+    grp.add(trunk);
+    const leafColor = rand(PALETTES.leaf);
+    for(let i=0;i<6;i++){
+      const leaf = new THREE.Mesh(new THREE.ConeGeometry(0.18,1.3,6), simpleMat(leafColor));
+      leaf.position.set(0.15*Math.cos(i*Math.PI/3),3.0,0.15*Math.sin(i*Math.PI/3));
+      leaf.rotation.x = Math.PI/2 + 0.9;
+      leaf.rotation.y = i*Math.PI/3;
+      leaf.position.y = 3.0;
+      grp.add(leaf);
+    }
+    for(let i=0;i<2;i++){
+      const coco = new THREE.Mesh(new THREE.SphereGeometry(0.1,8,8), simpleMat('#5c3a21'));
+      coco.position.set(0.12*(i?1:-1),2.85,0.05);
+      grp.add(coco);
+    }
+    height = 3.6;
+  }
+
+  grp.traverse(n=>{ if(n.isMesh){ n.castShadow=true; n.receiveShadow=true; n.userData.paintable=false; } });
+  grp.userData.paintable = false;
+  return {obj:grp, height};
+}
+
+/* =========================================================
+   PLACEMENT / TOOLS
+========================================================= */
+function registerPlaced(obj, height, baseY){
+  obj.traverse(n=>{ n.userData.root = obj; });
+  obj.userData.topY = baseY + height;
+  obj.userData.removable = true;
+  placedObjects.push(obj);
+  history.push(obj);
+  scene.add(obj);
+}
+
+function placeAt(point, hitBaseY, isGround){
+  const rot = Math.random()*Math.PI*2;
+  if(currentTool==='build'){
+    const {obj, height} = createSandPiece(currentShape, currentColor);
+    obj.position.set(point.x, hitBaseY, point.z);
+    obj.rotation.y = rot;
+    obj.scale.setScalar(currentSize);
+    registerPlaced(obj, height*currentSize, hitBaseY);
+    playBuildSound(currentSize);
+  } else if(currentTool==='decorate'){
+    const {obj, height} = createDecoration(currentDecoration);
+    obj.position.set(point.x, hitBaseY, point.z);
+    obj.rotation.y = rot;
+    obj.scale.setScalar(currentSize);
+    registerPlaced(obj, height*currentSize, hitBaseY);
+    playBuildSound(currentSize*0.8);
+    if(MOVABLE_TYPES.has(currentDecoration) && isGround){
+      addWanderer(obj, currentDecoration, point.x, point.z, currentSize);
+    }
+  }
+}
+
+function paintAt(rootObj, isGround){
+  if(isGround){
+    sandMat.color.set(currentColor);
+    wetSandMat.color.set(currentColor).offsetHSL(0,-0.05,-0.08);
+    return;
+  }
+  if(rootObj && rootObj.userData.paintable){
+    rootObj.traverse(n=>{ if(n.isMesh) n.material.color.set(currentColor); });
+  }
+}
+
+function removeWanderer(obj){
+  if(obj && obj.userData.wanderRef){
+    const wi = wanderers.indexOf(obj.userData.wanderRef);
+    if(wi>=0) wanderers.splice(wi,1);
+  }
+}
+
+// Every placed piece/decoration has its own unique geometry & material
+// instances (never shared), so it's always safe to free them here.
+function disposeObject3D(obj){
+  obj.traverse(n=>{
+    if(n.isMesh){
+      if(n.geometry) n.geometry.dispose();
+      if(n.material){
+        if(Array.isArray(n.material)) n.material.forEach(m=>m.dispose());
+        else n.material.dispose();
+      }
+    }
+  });
+}
+
+function eraseAt(rootObj){
+  if(rootObj && rootObj.userData.removable){
+    scene.remove(rootObj);
+    removeWanderer(rootObj);
+    disposeObject3D(rootObj);
+    const i1 = placedObjects.indexOf(rootObj); if(i1>=0) placedObjects.splice(i1,1);
+    const i2 = history.indexOf(rootObj); if(i2>=0) history.splice(i2,1);
+  }
+}
+
+function undo(){
+  const last = history.pop();
+  if(last){
+    scene.remove(last);
+    removeWanderer(last);
+    disposeObject3D(last);
+    const i = placedObjects.indexOf(last); if(i>=0) placedObjects.splice(i,1);
+  }
+}
+
+function clearBeach(){
+  placedObjects.forEach(o=>{ scene.remove(o); disposeObject3D(o); });
+  placedObjects.length = 0;
+  history.length = 0;
+  wanderers.length = 0;
+  sandMat.color.set('#E8C27E');
+  wetSandMat.color.set('#C9A05E');
+  resetGround(sandPlane);
+  resetGround(wetSand);
+  hasFoundWater = false;
+}
+
+/* =========================================================
+   WANDER AI \u2014 people, dogs, crabs & birds roam the beach once placed
+========================================================= */
+const MOVABLE_TYPES = new Set(['person','dog','crab','seagull']);
+const WANDER_SPEED = {person:1.1, dog:1.9, crab:0.9, seagull:1.5};
+const WANDER_RADIUS = {person:4.5, dog:6.5, crab:3, seagull:6.5};
+const wanderers = [];
+const downRay = new THREE.Raycaster();
+const DOWN_VEC = new THREE.Vector3(0,-1,0);
+
+function sampleGroundY(x,z){
+  downRay.set(new THREE.Vector3(x,20,z), DOWN_VEC);
+  const hits = downRay.intersectObjects([sandPlane, wetSand], true);
+  return hits.length ? hits[0].point.y : 0;
+}
+
+function angleLerp(cur, target, amt){
+  const diff = ((target-cur+Math.PI) % (Math.PI*2) + Math.PI*2) % (Math.PI*2) - Math.PI;
+  return cur + diff*amt;
+}
+
+function addWanderer(obj, kind, homeX, homeZ, scale){
+  const w = {
+    obj, kind, scale,
+    home: {x:homeX, z:homeZ},
+    radius: WANDER_RADIUS[kind] || 4,
+    speed: (WANDER_SPEED[kind] || 1.2) * (0.8 + Math.random()*0.4),
+    state: 'idle',
+    idleUntil: performance.now() + Math.random()*1400,
+    elapsed: 0, travelTime: 1,
+    from: obj.position.clone(), to: obj.position.clone(),
+    heading: obj.rotation.y,
+    seedPhase: Math.random()*10
+  };
+  wanderers.push(w);
+  obj.userData.wanderRef = w;
+  return w;
+}
+
+function pickNewTarget(w){
+  const angle = Math.random()*Math.PI*2;
+  const dist = 0.6*w.radius + Math.random()*0.4*w.radius;
+  let nx = w.home.x + Math.cos(angle)*dist;
+  let nz = w.home.z + Math.sin(angle)*dist;
+  nx = Math.max(-33, Math.min(33, nx));
+  nz = Math.max(-29, Math.min(19, nz));
+  const ny = sampleGroundY(nx,nz);
+  w.from.copy(w.obj.position);
+  w.to.set(nx, ny, nz);
+  const dx = nx-w.from.x, dz = nz-w.from.z;
+  const dist2 = Math.max(0.2, Math.hypot(dx,dz));
+  w.travelTime = dist2 / w.speed;
+  w.elapsed = 0;
+  w.heading = Math.atan2(dx,dz);
+}
+
+function updateWanderers(dt){
+  const nowMs = performance.now();
+  for(const w of wanderers){
+    if(w.state==='idle'){
+      w.obj.position.y = w.to.y + Math.sin(t*3+w.seedPhase)*0.015*w.scale;
+      if(nowMs >= w.idleUntil){
+        pickNewTarget(w);
+        w.state = 'walking';
+      }
+      continue;
+    }
+    w.elapsed += dt;
+    const raw = Math.min(1, w.elapsed/w.travelTime);
+    const eased = raw*raw*(3-2*raw);
+    w.obj.position.lerpVectors(w.from, w.to, eased);
+    w.obj.rotation.y = angleLerp(w.obj.rotation.y, w.heading, 0.18);
+    w.obj.position.y += Math.sin(t*9*w.speed)*0.035*w.scale;
+    if(raw >= 1){
+      w.state = 'idle';
+      w.idleUntil = nowMs + 500 + Math.random()*2200;
+    }
+  }
+}
+
+/* =========================================================
+   CAMERA CONTROLS (custom orbit, no external deps)
+========================================================= */
+const target = new THREE.Vector3(0,2,-2);
+const spherical = {radius:26, theta:0.5, phi:1.05};
+function updateCamera(){
+  const x = target.x + spherical.radius*Math.sin(spherical.phi)*Math.sin(spherical.theta);
+  const y = target.y + spherical.radius*Math.cos(spherical.phi);
+  const z = target.z + spherical.radius*Math.sin(spherical.phi)*Math.cos(spherical.theta);
+  camera.position.set(x,y,z);
+  camera.lookAt(target);
+}
+updateCamera();
+
+const dom = renderer.domElement;
+const pointers = new Map();
+let dragStart = null;
+let isDragging = false;
+let lastSingle = null;
+let pinchDist = null;
+
+function getPointerPos(e){ return {x:e.clientX, y:e.clientY}; }
+
+// Stop the native long-press / right-click context menu from popping up
+// mid-drag \u2014 it interrupts digging and building on both touch and desktop.
+dom.addEventListener('contextmenu', (e)=> e.preventDefault());
+
+dom.addEventListener('pointerdown', (e)=>{
+  initAudio();
+  try{ dom.setPointerCapture(e.pointerId); }catch(err){ /* older WebViews may not support this */ }
+  pointers.set(e.pointerId, getPointerPos(e));
+  if(pointers.size===1){
+    dragStart = {...getPointerPos(e), time:performance.now()};
+    lastSingle = getPointerPos(e);
+    isDragging = false;
+    lastDrawPoint = null;
+  } else if(pointers.size===2){
+    const pts = [...pointers.values()];
+    pinchDist = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+  }
+});
+
+dom.addEventListener('pointermove', (e)=>{
+  if(!pointers.has(e.pointerId)) return;
+  pointers.set(e.pointerId, getPointerPos(e));
+
+  if(pointers.size===1){
+    // Covers finger touches, mouse-button-drags, AND stylus/pen input
+    // (e.g. Surface/Windows tablets), which the original check missed.
+    const isActive = e.pointerType==='touch' || e.pointerType==='pen' ||
+                      (e.pointerType==='mouse' && (e.buttons & 1));
+    if(isActive && lastSingle){
+      const cur = getPointerPos(e);
+      const dx = cur.x-lastSingle.x, dy = cur.y-lastSingle.y;
+      const movedEnough = dragStart && Math.hypot(cur.x-dragStart.x, cur.y-dragStart.y) > 6;
+      if(currentTool==='shovel' || currentTool==='erase' || currentTool==='stick'){
+        if(movedEnough){ isDragging = true; groundDragAt(cur.x, cur.y); }
+      } else {
+        spherical.theta -= dx*0.006;
+        spherical.phi = Math.min(1.45, Math.max(0.25, spherical.phi - dy*0.006));
+        updateCamera();
+        if(movedEnough) isDragging = true;
+      }
+      lastSingle = cur;
+    }
+  } else if(pointers.size===2){
+    const pts = [...pointers.values()];
+    const d = Math.hypot(pts[0].x-pts[1].x, pts[0].y-pts[1].y);
+    if(pinchDist){
+      const delta = d - pinchDist;
+      spherical.radius = Math.min(60, Math.max(7, spherical.radius - delta*0.05));
+      updateCamera();
+    }
+    pinchDist = d;
+    isDragging = true;
+  }
+});
+
+function endPointer(e){
+  const wasSingle = pointers.size===1;
+  pointers.delete(e.pointerId);
+  if(pointers.size===0){
+    if(wasSingle && dragStart && !isDragging){
+      const dt = performance.now()-dragStart.time;
+      if(dt < 600) handleTap(dragStart.x, dragStart.y);
+    }
+    dragStart = null; isDragging=false; lastSingle=null; pinchDist=null; lastDrawPoint=null;
+  } else if(pointers.size===1){
+    const remaining = [...pointers.values()][0];
+    lastSingle = remaining;
+    pinchDist = null;
+  }
+}
+dom.addEventListener('pointerup', endPointer);
+dom.addEventListener('pointercancel', endPointer);
+dom.addEventListener('pointerleave', endPointer);
+
+dom.addEventListener('wheel', (e)=>{
+  e.preventDefault();
+  spherical.radius = Math.min(60, Math.max(7, spherical.radius + e.deltaY*0.02));
+  updateCamera();
+}, {passive:false});
+
+/* =========================================================
+   RAYCAST / TAP HANDLING
+========================================================= */
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+
+function groundRadius(){ return (0.9 + currentSize*0.7); }
+// Much thinner brush for the stick, so it draws fine lines/writing rather
+// than digging a hole; Size (S/M/L) still controls the line thickness.
+function stickRadius(){ return (0.22 + currentSize*0.22); }
+const STICK_DEPTH_CAP = 0.4; // shallow scratch, but still deep enough to hit full dark contrast \u2014 never reaches the water table
+
+// Throttle the continuous dig/fill raycast+deform to ~35 updates/sec.
+// High-refresh-rate touchscreens (90/120Hz) can fire pointermove far more
+// often than that; the extra samples don't add visible detail to the
+// dig trail but do add real CPU cost, so we cap it.
+let lastGroundDragTime = 0;
+// World-space point of the last dig/draw application, so fast strokes can
+// be filled in between samples instead of leaving a dotted/broken line.
+// Reset at the start of every new stroke (see pointerdown/endPointer below).
+let lastDrawPoint = null;
+
+function groundDragAt(clientX, clientY){
+  const now = performance.now();
+  if(now - lastGroundDragTime < 28) return;
+  lastGroundDragTime = now;
+
+  ndc.x = (clientX/window.innerWidth)*2-1;
+  ndc.y = -(clientY/window.innerHeight)*2+1;
+  raycaster.setFromCamera(ndc, camera);
+  const hits = raycaster.intersectObjects([sandPlane, wetSand], true);
+  if(hits.length===0) return;
+  const hit = hits[0];
+
+  let radius, strength, mode, opts, playSound;
+  if(currentTool==='shovel'){
+    radius = groundRadius(); strength = 0.22*currentSize; mode = 'dig'; opts = undefined;
+    playSound = ()=> maybePlayDigSound(false);
+  } else if(currentTool==='stick'){
+    radius = stickRadius(); strength = 0.22; mode = 'dig';
+    opts = {depthCap: STICK_DEPTH_CAP, noRim:true};
+    playSound = maybePlayStickSound;
+  } else if(currentTool==='erase'){
+    radius = groundRadius()*1.2; strength = 0.3; mode = 'fill'; opts = undefined;
+    playSound = ()=> maybePlayDigSound(true);
+  } else {
+    return;
+  }
+
+  // Stamp every point in between the last sample and this one, spaced at
+  // half the brush radius, so a fast drag still paints one solid line
+  // rather than isolated dots with visible gaps between them.
+  if(lastDrawPoint){
+    const dist = lastDrawPoint.distanceTo(hit.point);
+    const step = Math.max(radius*0.5, 0.05);
+    const steps = Math.min(24, Math.ceil(dist/step));
+    for(let s=1; s<steps; s++){
+      const midPoint = lastDrawPoint.clone().lerp(hit.point, s/steps);
+      deformGround(hit.object, midPoint, radius, strength, mode, opts);
+    }
+  }
+  deformGround(hit.object, hit.point, radius, strength, mode, opts);
+  lastDrawPoint = hit.point.clone();
+  playSound();
+}
+
+function handleTap(clientX, clientY){
+  ndc.x = (clientX/window.innerWidth)*2-1;
+  ndc.y = -(clientY/window.innerHeight)*2+1;
+  raycaster.setFromCamera(ndc, camera);
+
+  if(currentTool==='shovel'){
+    const hits = raycaster.intersectObjects([sandPlane, wetSand], true);
+    if(hits.length){
+      deformGround(hits[0].object, hits[0].point, groundRadius(), 0.6*currentSize, 'dig');
+      playDigSound(false);
+    }
+    return;
+  }
+
+  if(currentTool==='stick'){
+    const hits = raycaster.intersectObjects([sandPlane, wetSand], true);
+    if(hits.length){
+      deformGround(hits[0].object, hits[0].point, stickRadius(), 0.4, 'dig', {depthCap: STICK_DEPTH_CAP, noRim:true});
+      playStickSound();
+    }
+    return;
+  }
+
+  const targets = [sandPlane, wetSand, ...placedObjects];
+  const hits = raycaster.intersectObjects(targets, true);
+  if(hits.length===0) return;
+  const hit = hits[0];
+  const rootObj = hit.object.userData.root || hit.object;
+  const isGround = (rootObj===sandPlane || rootObj===wetSand);
+  const baseY = isGround ? hit.point.y : rootObj.userData.topY;
+
+  if(currentTool==='build' || currentTool==='decorate'){
+    placeAt(hit.point, baseY, isGround);
+  } else if(currentTool==='paint'){
+    paintAt(isGround ? null : rootObj, isGround);
+  } else if(currentTool==='erase'){
+    if(!isGround) eraseAt(rootObj);
+    else { deformGround(hit.object, hit.point, groundRadius(), 0.5, 'fill'); playDigSound(true); }
+  }
+}
+
+/* =========================================================
+   ANIMATION LOOP
+========================================================= */
+let t = 0;
+let frameCount = 0;
+let rafId = null;
+const NPC_crab = createDecoration('crab').obj;
+NPC_crab.position.set(-8, 0, 13);
+NPC_crab.scale.setScalar(1.4);
+scene.add(NPC_crab);
+
+function animate(){
+  rafId = requestAnimationFrame(animate);
+  frameCount++;
+  t += 0.016;
+
+  // ocean waves \u2014 cheap position update every frame, but the expensive
+  // normal recompute only needs to happen every couple of frames since
+  // the swell is slow and gentle; imperceptible lag, real CPU savings.
+  const arr = oceanPos.array;
+  for(let i=0;i<arr.length;i+=3){
+    const bx = oceanBase[i], bz = oceanBase[i+2];
+    arr[i+1] = oceanBase[i+1] + Math.sin(bx*0.25 + t*1.3)*0.18 + Math.cos(bz*0.2 + t*1.1)*0.14;
+  }
+  oceanPos.needsUpdate = true;
+  if(frameCount % 2 === 0) oceanGeo.computeVertexNormals();
+
+  // water-table ripples (only visible where digging has exposed it)
+  const warr = waterFillPos.array;
+  for(let i=0;i<warr.length;i+=3){
+    const bx = waterFillBase[i], bz = waterFillBase[i+2];
+    warr[i+1] = waterFillBase[i+1] + Math.sin(bx*0.4 + t*1.6)*0.03 + Math.cos(bz*0.35 + t*1.4)*0.025;
+  }
+  waterFillPos.needsUpdate = true;
+  if(frameCount % 3 === 0) waterFillGeo.computeVertexNormals();
+
+  // refresh dug/smoothed sand lighting + raycast bounds, at most once per frame
+  if(groundDirty){
+    sandGeo.computeVertexNormals();
+    wetSandGeo.computeVertexNormals();
+    sandGeo.computeBoundingSphere();
+    wetSandGeo.computeBoundingSphere();
+    groundDirty = false;
+  }
+
+  // clouds drift
+  clouds.forEach((c,i)=>{ c.position.x += 0.01 + i*0.002; if(c.position.x>50) c.position.x=-50; });
+
+  // sun bob
+  sunMesh.position.y = sun.position.y*1.6 + Math.sin(t*0.3)*0.5;
+
+  // NPC crab scuttle
+  NPC_crab.position.x = Math.sin(t*0.35)*11;
+  NPC_crab.rotation.y = Math.cos(t*0.35) > 0 ? Math.PI/2 : -Math.PI/2;
+  NPC_crab.position.y = Math.abs(Math.sin(t*6))*0.02;
+
+  // your placed people, dogs, crabs & birds wander the beach
+  updateWanderers(0.016);
+
+  renderer.render(scene, camera);
+}
+animate();
+
+// Pause rendering entirely when the tab/app is backgrounded (phone screen
+// locked, user switches app, etc.) to save battery and CPU.
+document.addEventListener('visibilitychange', ()=>{
+  if(document.hidden){
+    if(rafId !== null){ cancelAnimationFrame(rafId); rafId = null; }
+  } else if(rafId === null){
+    animate();
+  }
+});
+
+/* =========================================================
+   UI WIRING
+========================================================= */
+const toolGrid = document.getElementById('toolGrid');
+const hint = document.getElementById('hint');
+const hints = {
+  build: 'Tap the sand to build \u2014 stack pieces as high as you want!',
+  decorate: 'Tap the sand or your castle to add friends!',
+  paint: 'Tap a piece (or the sand) to paint it!',
+  erase: 'Tap a piece to remove it, or drag the sand to smooth it flat.',
+  shovel: 'Drag to dig \u2014 dig deep enough and water rushes in!',
+  stick: 'Drag anywhere on the beach to draw \u2014 write your name or doodle!'
+};
+
+function renderToolGrid(){
+  toolGrid.innerHTML = '';
+  const list = currentTab==='build' ? SHAPES : DECORATIONS;
+  list.forEach(item=>{
+    const btn = document.createElement('button');
+    btn.className = 'pieceBtn';
+    const isSelected = currentTab==='build' ? (currentShape===item.id && currentTool==='build')
+                                             : (currentDecoration===item.id && currentTool==='decorate');
+    if(isSelected) btn.classList.add('selected');
+    btn.innerHTML = `<span class="em">${item.emoji}</span>${item.label}`;
+    btn.addEventListener('click', ()=>{
+      if(currentTab==='build'){ currentShape=item.id; currentTool='build'; }
+      else { currentDecoration=item.id; currentTool='decorate'; }
+      updateHint();
+      renderToolGrid();
+      updateModeButtons();
+    });
+    toolGrid.appendChild(btn);
+  });
+}
+
+document.querySelectorAll('.tabBtn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    currentTab = btn.dataset.tab;
+    currentTool = currentTab==='build' ? 'build' : 'decorate';
+    document.querySelectorAll('.tabBtn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    renderToolGrid();
+    updateHint();
+    updateModeButtons();
+  });
+});
+
+const shovelModeBtn = document.getElementById('shovelModeBtn');
+const stickModeBtn = document.getElementById('stickModeBtn');
+const paintModeBtn = document.getElementById('paintModeBtn');
+const eraseModeBtn = document.getElementById('eraseModeBtn');
+function updateModeButtons(){
+  shovelModeBtn.classList.toggle('selected', currentTool==='shovel');
+  stickModeBtn.classList.toggle('selected', currentTool==='stick');
+  paintModeBtn.classList.toggle('selected', currentTool==='paint');
+  eraseModeBtn.classList.toggle('selected', currentTool==='erase');
+}
+shovelModeBtn.addEventListener('click', ()=>{
+  currentTool = currentTool==='shovel' ? (currentTab==='build'?'build':'decorate') : 'shovel';
+  updateModeButtons(); updateHint(); renderToolGrid();
+});
+stickModeBtn.addEventListener('click', ()=>{
+  currentTool = currentTool==='stick' ? (currentTab==='build'?'build':'decorate') : 'stick';
+  updateModeButtons(); updateHint(); renderToolGrid();
+});
+paintModeBtn.addEventListener('click', ()=>{
+  currentTool = currentTool==='paint' ? (currentTab==='build'?'build':'decorate') : 'paint';
+  updateModeButtons(); updateHint(); renderToolGrid();
+});
+eraseModeBtn.addEventListener('click', ()=>{
+  currentTool = currentTool==='erase' ? (currentTab==='build'?'build':'decorate') : 'erase';
+  updateModeButtons(); updateHint(); renderToolGrid();
+});
+
+function updateHint(){
+  hint.textContent = hints[currentTool] || hints.build;
+}
+
+const colorRow = document.getElementById('colorRow');
+SAND_COLORS.forEach((c,i)=>{
+  const sw = document.createElement('div');
+  sw.className = 'swatch' + (i===1 ? ' selected':'');
+  sw.style.background = c;
+  sw.addEventListener('click', ()=>{
+    currentColor = c;
+    document.querySelectorAll('.swatch').forEach(s=>s.classList.remove('selected'));
+    sw.classList.add('selected');
+  });
+  colorRow.appendChild(sw);
+});
+document.getElementById('customColor').addEventListener('input', (e)=>{
+  currentColor = e.target.value;
+  document.querySelectorAll('.swatch').forEach(s=>s.classList.remove('selected'));
+});
+
+document.querySelectorAll('.sizeBtn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    currentSize = parseFloat(btn.dataset.size);
+    document.querySelectorAll('.sizeBtn').forEach(b=>b.classList.remove('selected'));
+    btn.classList.add('selected');
+  });
+});
+
+document.getElementById('undoBtn').addEventListener('click', undo);
+document.getElementById('clearBtn').addEventListener('click', ()=>{
+  if(confirm('Clear the whole beach and start fresh?')) clearBeach();
+});
+document.getElementById('helpBtn').addEventListener('click', ()=>{
+  document.getElementById('modalOverlay').classList.remove('hidden');
+});
+document.getElementById('startBtn').addEventListener('click', ()=>{
+  document.getElementById('modalOverlay').classList.add('hidden');
+  initAudio();
+});
+
+const muteBtn = document.getElementById('muteBtn');
+muteBtn.addEventListener('click', ()=>{
+  initAudio();
+  setSoundEnabled(!soundEnabled);
+  muteBtn.textContent = soundEnabled ? '\uD83D\uDD0A' : '\uD83D\uDD07';
+});
+
+const visitorBadgeImg = document.getElementById('visitorBadgeImg');
+visitorBadgeImg.addEventListener('error', ()=>{
+  visitorBadgeImg.style.display = 'none';
+  document.getElementById('visitorBadgeFallback').classList.remove('hidden');
+});
+
+// Clean-view toggle: hides every UI panel so kids (or parents taking a
+// screenshot) can see the whole beach unobstructed. The toggle button
+// itself lives outside these panels so it's always reachable to bring
+// everything back.
+let uiHidden = false;
+const uiToggleBtn = document.getElementById('uiToggleBtn');
+const hideableUI = ['topbar','leftDock','bottomDock','hint','visitorBadge']
+  .map(id=> document.getElementById(id))
+  .filter(Boolean);
+uiToggleBtn.addEventListener('click', ()=>{
+  uiHidden = !uiHidden;
+  hideableUI.forEach(el=> el.classList.toggle('hidden', uiHidden));
+  uiToggleBtn.textContent = uiHidden ? '\uD83D\uDE48' : '\uD83D\uDC41\uFE0F';
+  uiToggleBtn.title = uiHidden ? 'Show controls' : 'Hide controls';
+});
+
+renderToolGrid();
+updateHint();
+updateModeButtons();
+
+})();
+
+// PWA install support — registers after the game loads so it never
+// competes with gameplay assets for bandwidth on first visit.
+if('serviceWorker' in navigator){
+  window.addEventListener('load', ()=>{
+    navigator.serviceWorker.register('service-worker.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
